@@ -1,0 +1,24 @@
+[Unit]
+Description=Autodeploy platform (queue worker: deploys)
+After=network-online.target docker.service postgresql.service
+Wants=network-online.target
+
+[Service]
+User=autodeploy
+Group=autodeploy
+# The worker runs git and docker for every deploy.
+SupplementaryGroups=docker
+WorkingDirectory=/srv/autodeploy
+EnvironmentFile=/srv/autodeploy/.env
+ExecStart=/srv/autodeploy/prototype_auto_deploy queue:work
+Restart=always
+RestartSec=3
+# On SIGTERM the worker stops claiming jobs and finishes the running deploy, which may take
+# 30 minutes. KillMode=mixed sends the signal to the worker only, not to the git and docker
+# processes of that deploy.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=3900
+
+[Install]
+WantedBy=multi-user.target

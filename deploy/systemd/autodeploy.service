@@ -1,0 +1,18 @@
+[Unit]
+Description=Autodeploy platform (web)
+After=network-online.target docker.service postgresql.service
+Wants=network-online.target
+
+[Service]
+User=autodeploy
+Group=autodeploy
+WorkingDirectory=/srv/autodeploy
+EnvironmentFile=/srv/autodeploy/.env
+ExecStart=/srv/autodeploy/prototype_auto_deploy
+Restart=always
+RestartSec=3
+# Shorter than systemd's kill grace (90 s), so in-flight requests finish cleanly.
+Environment=SERVER_SHUTDOWN_TIMEOUT=20
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Autodeploy platform (scheduled tasks, one run)
+
+[Service]
+Type=oneshot
+User=autodeploy
+Group=autodeploy
+# Scheduled tasks stop idle showcases, back up databases, and prune images.
+SupplementaryGroups=docker
+WorkingDirectory=/srv/autodeploy
+EnvironmentFile=/srv/autodeploy/.env
+ExecStart=/srv/autodeploy/prototype_auto_deploy schedule:run

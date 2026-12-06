@@ -1,0 +1,44 @@
+services:
+    caddy:
+        image: caddy:2-alpine
+        container_name: autodeploy-caddy
+        command: ['caddy', 'run', '--resume', '--config', '/etc/caddy/caddy.json']
+        restart: unless-stopped
+        ports:
+            - '${APPS_PORT:-8080}:80'
+            - '127.0.0.1:2019:2019'
+        volumes:
+            - ./docker/caddy/caddy.json:/etc/caddy/caddy.json:ro
+            - caddy_data:/data
+            - caddy_config:/config
+            # Access log the platform reads every minute to count direct demo visits.
+            - ./storage/logs/caddy:/var/log/caddy
+        # Lets Caddy reach the platform on the host for visits to a sleeping showcase.
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        networks:
+            - apps
+
+    # One database per project, created from the dashboard. Showcases reach it as
+    # autodeploy-apps-db:5432 on the apps network; it has no port on the host.
+    apps-db:
+        image: postgres:17-alpine
+        container_name: autodeploy-apps-db
+        restart: unless-stopped
+        # Only needed to create the cluster: the platform signs in over the container's own
+        # socket and clears the superuser's password, so showcases can't sign in as it.
+        environment:
+            POSTGRES_PASSWORD: '${APPS_DB_PASSWORD:?set APPS_DB_PASSWORD in .env}'
+        volumes:
+            - apps_db:/var/lib/postgresql/data
+        networks:
+            - apps
+
+networks:
+    apps:
+        name: autodeploy-apps
+
+volumes:
+    apps_db:
+    caddy_data:
+    caddy_config:

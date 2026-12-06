@@ -1,0 +1,50 @@
+{
+    "admin": {
+        "listen": "0.0.0.0:2019",
+        "origins": ["127.0.0.1:2019", "localhost:2019"]
+    },
+    "apps": {
+        "http": {
+            "servers": {
+                "apps": {
+                    "listen": [":80"],
+                    "automatic_https": {
+                        "disable": true
+                    },
+                    "routes": [
+                        {
+                            "@id": "fallback",
+                            "handle": [
+                                {
+                                    "handler": "static_response",
+                                    "status_code": 404,
+                                    "body": "Showcase not found."
+                                }
+                            ]
+                        }
+                    ],
+                    "logs": {
+                        "default_logger_name": "autodeploy_access"
+                    }
+                }
+            }
+        }
+    },
+    "logging": {
+        "logs": {
+            "autodeploy_access": {
+                "writer": {
+                    "output": "file",
+                    "filename": "/var/log/caddy/access.log",
+                    "roll_size_mb": 20,
+                    "roll_keep": 2,
+                    "mode": "0644"
+                },
+                "encoder": {
+                    "format": "json"
+                },
+                "include": ["http.log.access.autodeploy_access"]
+            }
+        }
+    }
+}

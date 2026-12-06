@@ -1,0 +1,97 @@
+{
+    "admin": {
+        "listen": "172.31.250.2:2019",
+        "origins": ["172.31.250.2:2019"]
+    },
+    "apps": {
+        "http": {
+            "servers": {
+                "apps": {
+                    "listen": [":80"],
+                    "automatic_https": { "disable": true },
+                    "trusted_proxies": { "source": "static", "ranges": ["127.0.0.1/32"] },
+                    "client_ip_headers": ["X-Forwarded-For"],
+                    "routes": [
+                        {
+                            "@id": "fallback",
+                            "handle": [
+                                {
+                                    "handler": "static_response",
+                                    "status_code": 404,
+                                    "body": "Showcase not found."
+                                }
+                            ]
+                        }
+                    ],
+                    "logs": { "default_logger_name": "autodeploy_access" }
+                },
+                "https": {
+                    "listen": [":443"],
+                    "automatic_https": { "disable_redirects": true },
+                    "routes": [
+                        {
+                            "match": [{ "host": ["__SITE_DOMAIN__"] }],
+                            "handle": [
+                                {
+                                    "handler": "reverse_proxy",
+                                    "upstreams": [{ "dial": "__APP_UPSTREAM__" }]
+                                }
+                            ],
+                            "terminal": true
+                        },
+                        {
+                            "match": [{ "host": ["*.__APPS_DOMAIN__"] }],
+                            "handle": [
+                                {
+                                    "handler": "reverse_proxy",
+                                    "upstreams": [{ "dial": "127.0.0.1:80" }]
+                                }
+                            ],
+                            "terminal": true
+                        }
+                    ]
+                },
+                "redirect": {
+                    "listen": [":8080"],
+                    "automatic_https": { "disable": true },
+                    "routes": [
+                        {
+                            "handle": [
+                                {
+                                    "handler": "static_response",
+                                    "status_code": 308,
+                                    "headers": { "Location": ["https://{http.request.host}{http.request.uri}"] }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+        "tls": {
+            "automation": {
+                "policies": [
+                    {
+                        "subjects": ["*.__APPS_DOMAIN__", "__SITE_DOMAIN__"],
+                        "issuers": [__ISSUER__]
+                    }
+                ]
+            }
+        }
+    },
+    "logging": {
+        "logs": {
+            "autodeploy_access": {
+                "writer": {
+                    "output": "file",
+                    "filename": "/var/log/caddy/access.log",
+                    "roll_size_mb": 20,
+                    "roll_keep": 2,
+                    "mode": "0644"
+                },
+                "encoder": { "format": "json" },
+                "include": ["http.log.access.autodeploy_access"]
+            }
+        }
+    }
+}

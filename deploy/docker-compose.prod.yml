@@ -1,0 +1,59 @@
+# Caddy and the shared app database on the VPS. Run from the repository root:
+#
+#   docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d
+#
+# deploy/render-caddy.sh writes deploy/caddy/caddy.prod.json first.
+services:
+    caddy:
+        build: ./caddy
+        image: autodeploy/caddy-cloudflare
+        container_name: autodeploy-caddy
+        # --resume keeps showcase routes the platform added through the Admin API.
+        command: ['caddy', 'run', '--resume', '--config', '/etc/caddy/caddy.json']
+        restart: unless-stopped
+        environment:
+            CLOUDFLARE_API_TOKEN: '${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}'
+        ports:
+            - '80:8080'
+            - '443:443'
+            - '443:443/udp'
+            # Health checks, for the platform on this machine only.
+            - '127.0.0.1:8081:80'
+        volumes:
+            - ./caddy/caddy.prod.json:/etc/caddy/caddy.json:ro
+            - caddy_data:/data
+            - caddy_config:/config
+            - ../storage/logs/caddy:/var/log/caddy
+        networks:
+            apps:
+            # The Admin API listens only here, and Caddy reaches the platform through this
+            # network's gateway: showcases sit on `apps` and Docker keeps bridges apart, so
+            # they can reach neither.
+            control:
+                ipv4_address: 172.31.250.2
+
+    apps-db:
+        image: postgres:17-alpine
+        container_name: autodeploy-apps-db
+        restart: unless-stopped
+        environment:
+            POSTGRES_PASSWORD: '${APPS_DB_PASSWORD:?set APPS_DB_PASSWORD in .env}'
+        volumes:
+            - apps_db:/var/lib/postgresql/data
+        networks:
+            - apps
+
+networks:
+    apps:
+        name: autodeploy-apps
+    control:
+        name: autodeploy-control
+        ipam:
+            config:
+                - subnet: 172.31.250.0/29
+                  gateway: 172.31.250.1
+
+volumes:
+    apps_db:
+    caddy_data:
+    caddy_config:
